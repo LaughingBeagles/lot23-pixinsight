@@ -14,12 +14,7 @@
 // Source   https://github.com/LaughingBeagles/lot23-pixinsight
 //
 // Version history
-//   1.3.0  2026-12-23  First public release. Licence and script details added;
-//                      no default input folder.
-//   1.2.1  2026-12-23  LOT23 added to the help box heading.
-//   1.2.0  2026-12-23  New instance icon, masters only option.
-//   1.1.0  2026-12-23  Dialog with input and output folders and sub-folders.
-//   1.0.0  2026-12-22  First version.
+//   1.0.0  2026-12-23  First public release.
 // ============================================================================
 // MIT License
 //
@@ -45,6 +40,7 @@
 // ============================================================================
 
 #feature-id    XISFtoFIT : LOT23 > XISF to FIT
+#feature-icon  XISF_to_FIT.svg
 #feature-info  Converts XISF images to FITS, including multi-image WBPP masters and \
    whole folder trees.<br/>\
    <br/>\
@@ -57,7 +53,7 @@
 #include <pjsr/DataType.jsh>
 
 #define TITLE        "XISF to FIT"
-#define VERSION      "1.3.0"
+#define VERSION      "1.0.0"
 #define SETTINGS_KEY "LOT23_XISFtoFIT"
 
 // ---------------------------------------------------------------------------

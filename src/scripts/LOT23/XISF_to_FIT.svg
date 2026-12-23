@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>XISF to FIT</title>
+  <g id="Layer_1">
+    <path d="M26 4 L102 4 C114.15 4 124 13.85 124 26 L124 102 C124 114.15 114.15 124 102 124 L26 124 C13.85 124 4 114.15 4 102 L4 26 C4 13.85 13.85 4 26 4 Z" fill="#14264a"/>
+    <path d="M22 16 L64 16 C68.418 16 72 19.582 72 24 L72 66 C72 70.418 68.418 74 64 74 L22 74 C17.582 74 14 70.418 14 66 L14 24 C14 19.582 17.582 16 22 16 Z" fill="#3f6fd1"/>
+    <polygon points="43,25 48,40 63,45 48,50 43,65 38,50 23,45 38,40" fill="#ffffff"/>
+    <path d="M64 54 L106 54 C110.418 54 114 57.582 114 62 L114 104 C114 108.418 110.418 112 106 112 L64 112 C59.582 112 56 108.418 56 104 L56 62 C56 57.582 59.582 54 64 54 Z" fill="#f2a33a" stroke="#14264a" stroke-width="5"/>
+    <polygon points="85,63 90,78 105,83 90,88 85,103 80,88 65,83 80,78" fill="#14264a"/>
+    <path d="M84 24 L92 24 C100 24 104 28 104 36 L104 38" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+    <polygon points="93,36 115,36 104,49" fill="#ffffff"/>
+  </g>
+</svg>
