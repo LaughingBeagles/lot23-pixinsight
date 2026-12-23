@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xri version="1.0">
+   <description>
+      <p>PixInsight scripts from LOT23 Observatory.</p>
+   </description>
+   <platform os="all" arch="noarch" version="1.8.9:1.9.99">
+      <package fileName="LOT23-scripts-1.3.0.zip" sha1="b7366633f92b8be013c6759a63e54959816e7ee4" type="script" releaseDate="20261223">
+         <title>LOT23 - XISF to FIT 1.3.0</title>
+         <description>
+            <p>Converts XISF images to FITS, including multi-image WBPP masters
+            and whole folder trees: Script &gt; LOT23 &gt; XISF to FIT.</p>
+            <p>Copyright (c) 2026 Pete Murdoch. MIT License.</p>
+         </description>
+      </package>
+   </platform>
+</xri>
