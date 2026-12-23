@@ -7,13 +7,15 @@
 //     Sub-folders are recreated in the output folder.
 //   - Handles multi-image files such as WBPP masters. Saves the master image
 //     alone, or the master and its rejection maps as separate FITS files.
-//   - Keeps the sample format of each image.
+//   - Saves in the same type as the source, or as 16-bit integer (the type NINA
+//     uses), 32-bit integer, 32-bit floating point or 64-bit floating point.
 //   - Skips FITS files that already exist and never changes the XISF files.
 //
 // Menu     Script > LOT23 > XISF to FIT
 // Source   https://github.com/LaughingBeagles/lot23-pixinsight
 //
 // Version history
+//   1.1.0  2026-12-23  Choice of FITS type, with a guide to choosing.
 //   1.0.0  2026-12-23  First public release.
 // ============================================================================
 // MIT License
@@ -51,10 +53,53 @@
 #include <pjsr/StdButton.jsh>
 #include <pjsr/StdIcon.jsh>
 #include <pjsr/DataType.jsh>
+#include <pjsr/UndoFlag.jsh>
 
 #define TITLE        "XISF to FIT"
-#define VERSION      "1.0.0"
+#define VERSION      "1.1.0"
 #define SETTINGS_KEY "LOT23_XISFtoFIT"
+
+// ---------------------------------------------------------------------------
+// FITS types, in menu order. bits 0 keeps the type of the source image.
+
+var FITS_TYPES = [
+   { key: "source", bits: 0,  real: false, label: "Same as source",
+     hint: "Recommended. Subs stay 16-bit and masters stay 32-bit floating point." },
+   { key: "int16",  bits: 16, real: false, label: "16-bit integer (NINA Style FIT)",
+     hint: "Best for single subs. Masters and stacked images lose faint detail." },
+   { key: "int32",  bits: 32, real: false, label: "32-bit integer",
+     hint: "Rarely needed. Some programs cannot open it." },
+   { key: "real32", bits: 32, real: true,  label: "32-bit floating point",
+     hint: "Best for masters and stacked images. Adds no detail to 16-bit files." },
+   { key: "real64", bits: 64, real: true,  label: "64-bit floating point",
+     hint: "Rarely needed. Very large files, and some programs cannot open them." }
+];
+
+var TYPE_GUIDE =
+   "<p><b>Which FITS type should I use?</b></p>" +
+   "<p>If you are not sure, leave it on <b>Same as source</b>.</p>" +
+   "<p><b>Single subs (lights, darks, flats, bias): 16-bit integer.</b><br/>" +
+   "Most cameras save 16-bit whole numbers, so that is all the detail there is. " +
+   "Saving a sub as 32-bit doubles the file size and adds no detail.</p>" +
+   "<p><b>Masters and stacked images: 32-bit floating point.</b><br/>" +
+   "Averaging many frames gives values between the whole numbers. For example, " +
+   "1000, 1001 and 1001 average to 1000.67. Floating point keeps the fraction; " +
+   "16-bit rounds it to 1001. Those small differences are the faint detail that " +
+   "stacking gains, and they show when the image is stretched.</p>" +
+   "<p><b>Does changing from 16-bit to 32-bit add detail?</b><br/>" +
+   "No. A larger type only makes a larger file. It cannot add detail that was not " +
+   "captured. Going the other way, from 32-bit to 16-bit, can lose detail, and " +
+   "converting back does not restore it, so keep the original.</p>" +
+   "<p><b>Does it matter if the sub was captured as XISF or FITS?</b><br/>" +
+   "No. The pixel values are the same in both.</p>" +
+   "<p>Use 16-bit for masters only if a program cannot open floating point files.</p>";
+
+function fitsTypeIndex(key) {
+   for (var i = 0; i < FITS_TYPES.length; ++i)
+      if (FITS_TYPES[i].key == key)
+         return i;
+   return 0;
+}
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -86,6 +131,8 @@ function loadSettings(p) {
    if (Settings.lastReadOK) p.recurse = v;
    v = Settings.read(SETTINGS_KEY + "/mastersOnly", DataType_Boolean);
    if (Settings.lastReadOK) p.mastersOnly = v;
+   v = Settings.read(SETTINGS_KEY + "/fitsType", DataType_String);
+   if (Settings.lastReadOK) p.fitsType = v;
 }
 
 function saveSettings(p) {
@@ -93,6 +140,7 @@ function saveSettings(p) {
    Settings.write(SETTINGS_KEY + "/outputDir", DataType_String, p.outputText);
    Settings.write(SETTINGS_KEY + "/recurse", DataType_Boolean, p.recurse);
    Settings.write(SETTINGS_KEY + "/mastersOnly", DataType_Boolean, p.mastersOnly);
+   Settings.write(SETTINGS_KEY + "/fitsType", DataType_String, p.fitsType);
 }
 
 // Process icon parameters (used by the new instance triangle)
@@ -103,6 +151,7 @@ function exportParameters(p) {
    Parameters.set("outputDir", p.outputText);
    Parameters.set("recurse", p.recurse);
    Parameters.set("mastersOnly", p.mastersOnly);
+   Parameters.set("fitsType", p.fitsType);
 }
 
 function importParameters(p) {
@@ -110,6 +159,7 @@ function importParameters(p) {
    if (Parameters.has("outputDir")) p.outputText = Parameters.getString("outputDir");
    if (Parameters.has("recurse")) p.recurse = Parameters.getBoolean("recurse");
    if (Parameters.has("mastersOnly")) p.mastersOnly = Parameters.getBoolean("mastersOnly");
+   if (Parameters.has("fitsType")) p.fitsType = Parameters.getString("fitsType");
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +213,31 @@ function planOutputs(windows, base, mastersOnly) {
    return list;
 }
 
+// Saves a window as FITS in the chosen type, on a converted copy if the type
+// differs from the source.
+function saveFits(window, path, type) {
+   var target = window;
+   try {
+      if (type.bits != 0 &&
+          (window.bitsPerSample != type.bits || window.isFloatSample != type.real)) {
+         var image = window.mainView.image;
+         target = new ImageWindow(image.width, image.height, image.numberOfChannels,
+                                  type.bits, type.real, image.isColor, "fit_copy");
+         target.mainView.beginProcess(UndoFlag_NoSwapFile);
+         target.mainView.image.apply(image);
+         target.mainView.endProcess();
+         target.keywords = window.keywords;
+      }
+      if (!target.saveAs(path, false, false, false, false))
+         throw new Error("save failed: " + path);
+   } finally {
+      if (target !== window)
+         target.forceClose();
+   }
+}
+
 function convertAll(p) {
+   var type = FITS_TYPES[fitsTypeIndex(p.fitsType)];
    var inDir = normPath(p.inputDir);
    var outDir = normPath(p.outputDir);
 
@@ -178,6 +252,7 @@ function convertAll(p) {
    console.writeln("Output: " + outDir);
    console.writeln("Images: " + (p.mastersOnly ? "masters only (rejection maps left out)"
                                                : "all images in each file"));
+   console.writeln("Type:   " + type.label);
    console.writeln("Found " + files.length + " XISF file(s)");
 
    var ok = 0, skipped = 0, failed = 0;
@@ -218,8 +293,7 @@ function convertAll(p) {
                ++skipped;
                continue;
             }
-            if (!out.window.saveAs(out.path, false, false, false, false))
-               throw new Error("save failed: " + out.path);
+            saveFits(out.window, out.path, type);
             console.writeln("  Saved " + out.window.mainView.id + " -> " + out.path);
             ++ok;
          }
@@ -262,9 +336,11 @@ function XisfToFitDialog(params) {
       "folder. The same sub-folders are recreated in the output folder.<br/>" +
       "<b>3.</b> WBPP masters also hold rejection maps. Tick <b>Masters only</b> " +
       "to leave the maps out, or untick it to save them as separate FITS files.<br/>" +
-      "<b>4.</b> Press <b>OK</b>, or drag the <b>triangle</b> to the workspace to " +
+      "<b>4.</b> Choose the <b>FITS type</b>. If unsure, leave it on Same as source, " +
+      "or press <b>Which type?</b> for a short guide.<br/>" +
+      "<b>5.</b> Press <b>OK</b>, or drag the <b>triangle</b> to the workspace to " +
       "create an icon that keeps these settings.</p>" +
-      "<p>Existing FITS files are skipped and the original XISF files are not " +
+      "<p>Existing FITS files are skipped, whatever their type. The original XISF files are not " +
       "changed.</p>" +
       "<p>Copyright &copy; 2026 Pete Murdoch. MIT License.</p>";
 
@@ -340,12 +416,44 @@ function XisfToFitDialog(params) {
       "masterBias_rejection_high.fits.</p>" +
       "<p>Files with a single image, such as NINA subs, are converted either way.</p>";
 
+   this.typeLabel = new Label(this);
+   this.typeLabel.text = "FITS type:";
+
+   this.typeCombo = new ComboBox(this);
+   for (var i = 0; i < FITS_TYPES.length; ++i)
+      this.typeCombo.addItem(FITS_TYPES[i].label);
+   this.typeCombo.currentItem = fitsTypeIndex(params.fitsType);
+   this.typeCombo.toolTip = "<p>Press <b>Which type?</b> for help choosing.</p>";
+
+   this.typeHelpButton = new PushButton(this);
+   this.typeHelpButton.text = "Which type?";
+   this.typeHelpButton.toolTip = "<p>Explains the FITS types in plain terms.</p>";
+   this.typeHelpButton.onClick = function () {
+      (new MessageBox(TYPE_GUIDE, TITLE, StdIcon_Information, StdButton_Ok)).execute();
+   };
+
+   // Tip for the selected type
+   this.typeHint = new Label(this);
+   this.typeHint.text = FITS_TYPES[this.typeCombo.currentItem].hint;
+   this.typeCombo.onItemSelected = function (index) {
+      self.typeHint.text = FITS_TYPES[index].hint;
+   };
+
+   var typeSizer = new HorizontalSizer;
+   typeSizer.spacing = 6;
+   typeSizer.add(this.typeLabel);
+   typeSizer.add(this.typeCombo);
+   typeSizer.add(this.typeHelpButton);
+   typeSizer.addStretch();
+
    this.optionsGroup = new GroupBox(this);
    this.optionsGroup.title = "Options";
    this.optionsGroup.sizer = new VerticalSizer;
    this.optionsGroup.sizer.margin = 6;
    this.optionsGroup.sizer.spacing = 6;
    this.optionsGroup.sizer.add(this.mastersCheck);
+   this.optionsGroup.sizer.add(typeSizer);
+   this.optionsGroup.sizer.add(this.typeHint);
 
    // New instance triangle
    this.newInstanceButton = new ToolButton(this);
@@ -360,7 +468,8 @@ function XisfToFitDialog(params) {
          inputDir: normPath(self.inputEdit.text),
          outputText: normPath(self.outputEdit.text),
          recurse: self.recurseCheck.checked,
-         mastersOnly: self.mastersCheck.checked
+         mastersOnly: self.mastersCheck.checked,
+         fitsType: FITS_TYPES[self.typeCombo.currentItem].key
       });
       self.newInstance();
    };
@@ -385,6 +494,7 @@ function XisfToFitDialog(params) {
       params.outputDir = outDir;
       params.recurse = self.recurseCheck.checked;
       params.mastersOnly = self.mastersCheck.checked;
+      params.fitsType = FITS_TYPES[self.typeCombo.currentItem].key;
       self.ok();
    };
 
@@ -427,7 +537,8 @@ function main() {
       outputText: "",
       outputDir: "",
       recurse: false,
-      mastersOnly: true
+      mastersOnly: true,
+      fitsType: "source"
    };
    loadSettings(params);
    importParameters(params); // settings stored in an icon take priority
