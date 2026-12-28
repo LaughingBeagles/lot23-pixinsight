@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Panel_Gradient_Removal.svg</title>
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2a33a"/>
+      <stop offset="1" stop-color="#3f6fd1"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#14264a"/>
+  <rect x="14" y="16" width="58" height="58" rx="8" fill="url(#grad)"/>
+  <polygon points="43,25 48,40 63,45 48,50 43,65 38,50 23,45 38,40" fill="#ffffff"/>
+  <rect x="56" y="54" width="58" height="58" rx="8" fill="#3f6fd1" stroke="#14264a" stroke-width="5"/>
+  <polygon points="85,63 90,78 105,83 90,88 85,103 80,88 65,83 80,78" fill="#ffffff"/>
+</svg>

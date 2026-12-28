@@ -11,7 +11,7 @@ DOCS = ROOT / "docs"
 SCRIPTS = ROOT / "src/scripts/LOT23"
 
 # Version of the package. Raise it for every release, whichever script changed.
-RELEASE = "1.2.0"
+RELEASE = "1.3.0"
 
 
 def version(name):
@@ -46,11 +46,13 @@ sha1 = hashlib.sha1(package.read_bytes()).hexdigest()
          <title>LOT23 Scripts {RELEASE}</title>
          <description>
             <p><b>XISF to FIT {version("XISF_Masters_to_FITS.js")}</b>: converts XISF images to FITS,
-            including multi-image WBPP masters and whole folder trees. Plate-solved
-            images now keep their solution.</p>
-            <p><b>Mega Merge GUI {version("Mega_Merge_GUI.js")}</b>: new. A window for mmm.exe, the command
+            including multi-image WBPP masters and whole folder trees.</p>
+            <p><b>Mega Merge GUI {version("Mega_Merge_GUI.js")}</b>: a window for mmm.exe, the command
             line version of Mega Merge Mosaic, which is not included.</p>
-            <p>Both are in Script &gt; LOT23.</p>
+            <p><b>Panel Gradient Removal {version("Panel_Gradient_Removal.js")}</b>: new. Removes gradients from a
+            folder of mosaic panels, with PixInsight's own tools or with GraXpert,
+            which is not included.</p>
+            <p>All are in Script &gt; LOT23.</p>
             <p>Copyright (c) 2026 Pete Murdoch. MIT License.</p>
          </description>
       </package>

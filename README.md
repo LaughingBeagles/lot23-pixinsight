@@ -48,6 +48,28 @@ Averaging many frames gives values between the whole numbers. For example, 1000,
 
 Changing from 16-bit to 32-bit does not add detail. It only makes a larger file. Going from 32-bit to 16-bit can lose detail, and converting back does not restore it, so keep the original.
 
+### Panel Gradient Removal
+
+**Script > LOT23 > Panel Gradient Removal**
+
+Removes gradients from a folder of stacked mosaic panels, ready for Mega Merge GUI or another mosaic program.
+
+- Corrects every panel and filter in one go, and saves corrected XISF copies ending in `_gr`.
+- Picks one version of each WBPP master, for example the auto-cropped one, and leaves out rejection maps and crop masks.
+- Keeps the plate solution, FITS keywords, empty edges and overall brightness of each panel.
+- Skips panels already done and never changes the original files.
+
+| Method | What it uses |
+|---|---|
+| Gentle | Straight tilt only |
+| Medium | Simple curve |
+| Strong | PixInsight's GradientCorrection. Start here |
+| GraXpert (AI) | [GraXpert](https://github.com/Steffenhir/GraXpert), a separate free program that you need to install first. Tested with GraXpert 4.0.0 on Windows |
+
+Where nebula fills the panels, removing gradients can make them match less well, or remove faint nebula. Try the original panels first and compare.
+
+If the output folder is left blank, the panels go into a `gradient_removed` sub-folder inside the input folder. To compare methods, use a different output folder for each.
+
 ### Mega Merge GUI
 
 **Script > LOT23 > Mega Merge GUI**
