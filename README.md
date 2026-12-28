@@ -26,6 +26,7 @@ Converts XISF images to FITS.
 - Handles multi-image files such as WBPP masters, which PixInsight's BatchFormatConversion script rejects.
 - Saves the master image alone, or the master and its rejection maps as separate FITS files.
 - Saves in the same type as the source, or as 16-bit integer (NINA Style FIT), 32-bit integer, 32-bit floating point or 64-bit floating point.
+- Keeps the plate solution of solved images, as standard FITS header entries. Lens distortion data is not included, so positions can be a pixel or two out near the corners.
 - Skips FITS files that already exist and never changes the original XISF files.
 - Drag the triangle to the workspace to keep your settings as an icon.
 
@@ -47,15 +48,33 @@ Averaging many frames gives values between the whole numbers. For example, 1000,
 
 Changing from 16-bit to 32-bit does not add detail. It only makes a larger file. Going from 32-bit to 16-bit can lose detail, and converting back does not restore it, so keep the original.
 
+### Mega Merge GUI
+
+**Script > LOT23 > Mega Merge GUI**
+
+A window for `mmm.exe`, the command line version of Mega Merge Mosaic. You need your own copy of `mmm.exe`; it is not included. Tested on Windows with mmm 1.7.0.
+
+- Lists the plate-solved panels in a folder, grouped by filter. Untick any you do not want.
+- Shows a quick preview of the mosaic for each filter.
+- Merges every filter at full size onto one shared frame, so the results line up with each other.
+- Turns mosaics the right way up. mmm 1.7.0 writes them mirrored top to bottom.
+- Saves as XISF, or as 16-bit integer, 32-bit integer, 32-bit floating point or 64-bit floating point FITS. Every type keeps the plate solution.
+- Never changes the panel files.
+
+The first time you use it, set **Program** (under Options) to the location of `mmm.exe`.
+
+If the output folder is left blank, the mosaics go into a `mosaic` sub-folder inside the panels folder.
+
 ## Problems and suggestions
 
 Please open an [issue](https://github.com/LaughingBeagles/lot23-pixinsight/issues) and include the PixInsight console text.
 
 ## Making a release
 
-1. Update `VERSION` and the version history in the script.
-2. Run `python3 build.py`, which rebuilds the package and `docs/updates.xri`.
-3. Commit and push. GitHub Pages serves the `docs` folder.
+1. Update `VERSION` and the version history in each script that changed.
+2. Raise `RELEASE` in `build.py`.
+3. Run `python3 build.py`, which rebuilds the package and `docs/updates.xri`.
+4. Commit and push. GitHub Pages serves the `docs` folder.
 
 ## Licence
 

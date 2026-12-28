@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Mega_Merge_GUI.svg</title>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#14264a"/>
+  <rect x="14" y="20" width="54" height="46" rx="6" fill="#3f6fd1"/>
+  <rect x="60" y="20" width="54" height="46" rx="6" fill="#f2a33a" stroke="#14264a" stroke-width="4"/>
+  <rect x="14" y="60" width="54" height="46" rx="6" fill="#5b8be6" stroke="#14264a" stroke-width="4"/>
+  <rect x="60" y="60" width="54" height="46" rx="6" fill="#3f6fd1" stroke="#14264a" stroke-width="4"/>
+  <polygon points="64,36 70,56 91,63 70,70 64,90 58,70 37,63 58,56" fill="#ffffff"/>
+</svg>

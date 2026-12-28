@@ -8,16 +8,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
-SCRIPT = ROOT / "src/scripts/LOT23/XISF_Masters_to_FITS.js"
+SCRIPTS = ROOT / "src/scripts/LOT23"
 
-version = re.search(r'#define VERSION\s+"([^"]+)"', SCRIPT.read_text()).group(1)
+# Version of the package. Raise it for every release, whichever script changed.
+RELEASE = "1.2.0"
+
+
+def version(name):
+    text = (SCRIPTS / name).read_text(encoding="utf-8")
+    return re.search(r'#define VERSION\s+"([^"]+)"', text).group(1)
+
+
 today = date.today()
 stamp = today.strftime("%Y%m%d")
 
 DOCS.mkdir(exist_ok=True)
 for old in DOCS.glob("LOT23-scripts-*.zip"):
     old.unlink()
-package = DOCS / f"LOT23-scripts-{version}.zip"
+package = DOCS / f"LOT23-scripts-{RELEASE}.zip"
 with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted((ROOT / "src").rglob("*")):
         if f.is_file():
@@ -35,14 +43,18 @@ sha1 = hashlib.sha1(package.read_bytes()).hexdigest()
    </description>
    <platform os="all" arch="noarch" version="1.8.9:1.9.99">
       <package fileName="{package.name}" sha1="{sha1}" type="script" releaseDate="{stamp}">
-         <title>LOT23 - XISF to FIT {version}</title>
+         <title>LOT23 Scripts {RELEASE}</title>
          <description>
-            <p>Converts XISF images to FITS, including multi-image WBPP masters
-            and whole folder trees: Script &gt; LOT23 &gt; XISF to FIT.</p>
+            <p><b>XISF to FIT {version("XISF_Masters_to_FITS.js")}</b>: converts XISF images to FITS,
+            including multi-image WBPP masters and whole folder trees. Plate-solved
+            images now keep their solution.</p>
+            <p><b>Mega Merge GUI {version("Mega_Merge_GUI.js")}</b>: new. A window for mmm.exe, the command
+            line version of Mega Merge Mosaic, which is not included.</p>
+            <p>Both are in Script &gt; LOT23.</p>
             <p>Copyright (c) 2026 Pete Murdoch. MIT License.</p>
          </description>
       </package>
    </platform>
 </xri>
-""")
+""", encoding="utf-8", newline="\n")
 print(package.name, sha1)

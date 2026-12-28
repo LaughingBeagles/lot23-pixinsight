@@ -9,12 +9,15 @@
 //     alone, or the master and its rejection maps as separate FITS files.
 //   - Saves in the same type as the source, or as 16-bit integer (the type NINA
 //     uses), 32-bit integer, 32-bit floating point or 64-bit floating point.
+//   - Keeps the plate solution, as standard FITS header entries. Lens distortion
+//     data is not included.
 //   - Skips FITS files that already exist and never changes the XISF files.
 //
 // Menu     Script > LOT23 > XISF to FIT
 // Source   https://github.com/LaughingBeagles/lot23-pixinsight
 //
 // Version history
+//   1.2.0  2026-12-28  Plate-solved images keep their solution.
 //   1.1.0  2026-12-23  Choice of FITS type, with a guide to choosing.
 //   1.0.0  2026-12-23  First public release.
 // ============================================================================
@@ -56,7 +59,7 @@
 #include <pjsr/UndoFlag.jsh>
 
 #define TITLE        "XISF to FIT"
-#define VERSION      "1.1.0"
+#define VERSION      "1.2.0"
 #define SETTINGS_KEY "LOT23_XISFtoFIT"
 
 // ---------------------------------------------------------------------------
@@ -213,10 +216,72 @@ function planOutputs(windows, base, mastersOnly) {
    return list;
 }
 
+// PixInsight leaves the plate solution out of FITS files, so this returns it as
+// FITS keywords. They describe a flat (gnomonic) projection fitted to the solution
+// over the whole image; the header entries have no room for lens distortion.
+function solutionKeywords(window) {
+   var image = window.mainView.image;
+   var x0 = image.width / 2, y0 = image.height / 2, rad = Math.PI / 180, steps = 10;
+   var c = window.imageToCelestial(new Point(x0, y0));
+   var sinD0 = Math.sin(c.y * rad), cosD0 = Math.cos(c.y * rad);
+   var n = 0, sxx = 0, syy = 0, u0 = 0, ux = 0, uy = 0, v0 = 0, vx = 0, vy = 0;
+   for (var i = -steps; i <= steps; ++i)
+      for (var j = -steps; j <= steps; ++j) {
+         var x = i * x0 / steps, y = j * y0 / steps;   // from the image centre
+         var s = window.imageToCelestial(new Point(x0 + x, y0 + y));
+         var a = (s.x - c.x) * rad, sinD = Math.sin(s.y * rad), cosD = Math.cos(s.y * rad);
+         var q = (sinD0 * sinD + cosD0 * cosD * Math.cos(a)) * rad;
+         var u = cosD * Math.sin(a) / q;
+         var v = (cosD0 * sinD - sinD0 * cosD * Math.cos(a)) / q;
+         ++n;  sxx += x * x;  syy += y * y;
+         u0 += u;  ux += x * u;  uy += y * u;
+         v0 += v;  vx += x * v;  vy += y * v;
+      }
+   // The grid is symmetric about the centre, so each term can be fitted on its own
+   u0 /= n;  ux /= sxx;  uy /= syy;
+   v0 /= n;  vx /= sxx;  vy /= syy;
+   var det = ux * vy - uy * vx;
+   if (!isFinite(det) || det == 0)
+      throw new Error("could not read the plate solution");
+   // FITS counts from 1 at the centre of the first pixel, PixInsight from 0 at its edge
+   var cards = [
+      ["CTYPE1", "'RA---TAN'", "Projection"],
+      ["CTYPE2", "'DEC--TAN'", "Projection"],
+      ["CRVAL1", c.x, "RA at the reference pixel (deg)"],
+      ["CRVAL2", c.y, "Dec at the reference pixel (deg)"],
+      ["CRPIX1", x0 + 0.5 + (uy * v0 - vy * u0) / det, "Reference pixel, X-axis"],
+      ["CRPIX2", y0 + 0.5 + (vx * u0 - ux * v0) / det, "Reference pixel, Y-axis"],
+      ["CD1_1", ux, "Transformation matrix (deg/px)"],
+      ["CD1_2", uy, "Transformation matrix (deg/px)"],
+      ["CD2_1", vx, "Transformation matrix (deg/px)"],
+      ["CD2_2", vy, "Transformation matrix (deg/px)"],
+      ["CUNIT1", "'deg'", "Axis unit"],
+      ["CUNIT2", "'deg'", "Axis unit"],
+      ["RADESYS", "'ICRS'", "Celestial reference system"]
+   ];
+   return cards.map(function (k) {
+      return new FITSKeyword(k[0], String(k[1]), k[2]);
+   });
+}
+
+// The window's keywords, with its plate solution if it has one
+function fitsKeywords(window) {
+   if (!window.hasAstrometricSolution)
+      return window.keywords;
+   // Remove any older solution first
+   var old = new RegExp("^(CTYPE[12]|CRVAL[12]|CRPIX[12]|CUNIT[12]|CDELT[12]|CROTA[12]|" +
+                        "CD[12]_[12]|PC[12]_[12]|PV[12]_\\d+|WCSAXES|LONPOLE|LATPOLE|" +
+                        "RADESYS|RADECSYS|EQUINOX|[AB]P?_(ORDER|DMAX|\\d+_\\d+))$");
+   return window.keywords.filter(function (k) {
+      return !old.test(k.name.trim());
+   }).concat(solutionKeywords(window));
+}
+
 // Saves a window as FITS in the chosen type, on a converted copy if the type
 // differs from the source.
 function saveFits(window, path, type) {
    var target = window;
+   var keywords = fitsKeywords(window);
    try {
       if (type.bits != 0 &&
           (window.bitsPerSample != type.bits || window.isFloatSample != type.real)) {
@@ -226,8 +291,8 @@ function saveFits(window, path, type) {
          target.mainView.beginProcess(UndoFlag_NoSwapFile);
          target.mainView.image.apply(image);
          target.mainView.endProcess();
-         target.keywords = window.keywords;
       }
+      target.keywords = keywords;
       if (!target.saveAs(path, false, false, false, false))
          throw new Error("save failed: " + path);
    } finally {
@@ -340,6 +405,7 @@ function XisfToFitDialog(params) {
       "or press <b>Which type?</b> for a short guide.<br/>" +
       "<b>5.</b> Press <b>OK</b>, or drag the <b>triangle</b> to the workspace to " +
       "create an icon that keeps these settings.</p>" +
+      "<p>Plate-solved images keep their solution, without the lens distortion data.</p>" +
       "<p>Existing FITS files are skipped, whatever their type. The original XISF files are not " +
       "changed.</p>" +
       "<p>Copyright &copy; 2026 Pete Murdoch. MIT License.</p>";
